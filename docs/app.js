@@ -2053,8 +2053,8 @@ async function refreshAdminDashboard(eventId, managerAuth, returnTo = null) {
   }
 }
 
-function openCloneEvent(event, managerAuth) {
-  activeModalClose = closeModal;
+function openCloneEvent(event, managerAuth, returnToAdmin = null) {
+  activeModalClose = returnToAdmin || (() => { void refreshAdminDashboard(event.id, managerAuth); });
   modalRoot.innerHTML = `<div class="modal-backdrop"><section class="modal compact-modal" role="dialog" aria-modal="true" aria-labelledby="clone-event-title"><button class="modal-close" data-close aria-label="關閉">×</button><p class="eyebrow">重複活動</p><h2 id="clone-event-title">複製成新活動</h2><p>會帶入活動設定、通知群組、提醒與安排區；不會複製報名名單、安排結果或已發送通知。</p><form id="clone-event-form"><label>活動名稱<input name="title" maxlength="80" value="${esc(`${event.title}（複製）`)}" required></label><div class="form-row"><label>新日期 <span>點選年、月、日後可用滑鼠滾輪調整</span><input name="eventDate" type="date" data-date-wheel aria-label="新日期；點選年、月、日後可用滑鼠滾輪調整" value="${esc(event.eventDate)}" required></label>${timePicker(event.startTime, "新開始時間")}</div>${timePicker(event.endTime || defaultEndTime(event.startTime), "預計結束時間", "endTime", "同日且須晚於開始；可用滑鼠滾輪調整")}<p class="form-error" hidden></p><div class="form-actions"><button type="button" class="secondary" data-close>返回</button><button type="submit" class="primary">建立複製活動</button></div></form></section></div>`;
   const form = document.querySelector("#clone-event-form");
   enableTimeWheels(form);
@@ -2166,7 +2166,7 @@ function openAdminDashboard(data, managerAuth, returnTo = null) {
     </div>`;
 
   document.querySelector("#edit-from-admin").addEventListener("click", () => openEventForm(event, managerAuth, returnToAdmin));
-  document.querySelector("#clone-event")?.addEventListener("click", () => openCloneEvent(event, managerAuth));
+  document.querySelector("#clone-event")?.addEventListener("click", () => openCloneEvent(event, managerAuth, returnToAdmin));
   document.querySelector("#end-event")?.addEventListener("click", async () => {
     if (!confirm("結束後會停止後續提醒，並保留名單與安排供查看。確定結束這場活動？")) return;
     try {
