@@ -1,7 +1,7 @@
-const CACHE = "good-days-github-v175";
+const CACHE = "good-days-github-v176";
 self.addEventListener("install", (event) => event.waitUntil(
   caches.open(CACHE)
-    .then((cache) => cache.addAll(["/", "/styles.css?v=1.2.173", "/app.js?v=1.2.173", "/e/app.js?v=1.2.173"]))
+    .then((cache) => cache.addAll(["/", "/styles.css?v=1.2.190", "/app.js?v=1.2.190", "/e/app.js?v=1.2.190"]))
     .then(() => self.skipWaiting())
 ));
 self.addEventListener("activate", (event) => event.waitUntil(
