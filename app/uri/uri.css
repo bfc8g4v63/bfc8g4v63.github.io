@@ -51,6 +51,21 @@
 .photo-trash-row{gap:14px;padding:12px 0}.photo-trash-row img{width:64px;height:64px;flex:none;border-radius:7px;object-fit:cover}.photo-trash-row span{flex:1;min-width:0;overflow-wrap:anywhere}.uri-app .photo-trash-row button{display:flex;align-items:center;justify-content:center;min-height:40px;padding:8px 12px;border:1px solid rgba(191,229,221,.45);border-radius:999px;background:transparent;color:#effff9}
 @media(max-width:700px){.uri-app .entry-media{padding:0 16px 16px}.album-controls{gap:16px;margin-top:12px}.photo-trash-row{gap:10px}.photo-trash-row img{width:56px;height:56px}}
 
+/* Memory covers and their actions keep a consistent position above the text. */
+.uri-app .memory-card .entry-media{padding:18px 18px 0}
+.memory-photo-frame{position:relative;aspect-ratio:4/3}
+.uri-app .memory-card .entry-cover{height:100%;transform:none}
+.uri-app .memory-card .entry-cover .entry-photo{height:100%;aspect-ratio:auto}
+.memory-photo-placeholder{display:grid;place-items:center;height:100%;border:6px solid #eeeae2;border-bottom-width:14px;border-radius:3px;background:rgba(217,234,229,.06);color:#aabdc5;font-size:14px}
+.memory-photo-nav{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 12px;pointer-events:none}
+.uri-app .memory-photo-nav button{display:flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:1px solid rgba(225,245,239,.7);border-radius:50%;background:rgba(5,17,27,.72);color:white;pointer-events:auto}
+.memory-photo-nav span{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);padding:4px 9px;border-radius:999px;background:rgba(5,17,27,.72);color:white;font-size:13px}
+.memory-photo-actions{display:flex;align-items:center;justify-content:center;min-height:72px}
+.uri-app .memory-photo-actions .album-open{margin:0}
+.memory-card .memory-description.is-collapsed{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.uri-app .memory-read-more{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:6px 0;border:0;background:transparent;color:#b9e9df;font-weight:700}
+@media(max-width:700px){.uri-app .memory-card .entry-media{padding:16px 16px 0}.memory-photo-nav{padding:0 10px}}
+
 /* Calm, text-led cards across phone, tablet and desktop. */
 .uri-app .feature-card{min-height:220px;padding:28px 30px;align-items:center;text-align:center}
 .uri-app .feature-card::before{content:"";display:block;flex:none;width:32px;height:1px;margin:0 auto 18px;background:rgba(213,247,234,.68)}
