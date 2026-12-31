@@ -29,6 +29,8 @@
 .uri-app .cat-colors button{display:grid;justify-items:center;gap:4px;min-height:44px;padding:10px 4px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.04);color:var(--ink);font-size:14px}
 .uri-app .cat-colors button[aria-pressed=true]{background:#c1efe1;border-color:#c1efe1;color:#102725;font-weight:700}
 .cat-colors img{display:block;width:56px;height:56px}
+.uri-app .cat-colors button:first-child{grid-column:1/-1}
+.cat-colors button:first-child img{width:144px;height:72px}
 @media(max-width:700px){.keepsake-card{padding:5px 5px 7px}.keepsake-card span{font-size:8px;margin-top:4px}}
 @media(prefers-reduced-motion:reduce){.uri-opening{display:none}}
 /* 平板寬度時，標題旁的按鈕文字不再被擠成兩行 */

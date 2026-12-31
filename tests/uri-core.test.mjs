@@ -293,5 +293,17 @@ test("third-party cat and components keep their licences and every cat has a por
  const [cat,purrsor,bits]=await Promise.all(["../lib/uri/cat-coats.ts","../lib/uri/purrsor/LICENSE","../app/uri/react-bits/LICENSE.md"].map(path=>readFile(new URL(path,import.meta.url),"utf8")));
  assert.match(purrsor,/MIT License[\s\S]*Leolty/);assert.match(bits,/Commons Clause[\s\S]*David Haz/);
  const colors=[...cat.matchAll(/^  (\w+):\["/gm)].map(match=>match[1]);assert.equal(colors.length,6);
- for(const color of colors)assert.ok((await readFile(new URL(`../public/uri-cats/${color}.webp`,import.meta.url))).length>1000);
+ for(const color of ["pair",...colors])assert.ok((await readFile(new URL(`../public/uri-cats/${color}.webp`,import.meta.url))).length>1000);
+});
+test("the two cats keep apart, keep their sides and stay on the screen",async()=>{
+ const {Pair}=await import("../lib/uri/cat-pair.ts"),{Cat,Silhouette,pets}=await import("../lib/uri/purrsor/cat.js");
+ const reachOf=cat=>{const outline=new Silhouette(cat.frame);return{left:outline.reach(-1,0)*cat.scale,right:outline.reach(1,0)*cat.scale};};
+ const between=(points,t)=>{const i=points.findIndex(point=>point[0]>t);if(i<0)return points.at(-1).slice(1);const a=points[i-1],b=points[i],k=(t-a[0])/(b[0]-a[0]);return[1,2].map(n=>a[n]+(b[n]-a[n])*k);};
+ for(const [width,height,size,points] of [[1366,800,1,[[0,300,400],[.5,300,400],[1,1000,400],[3,1000,400],[3.4,200,600],[5,200,600],[6,1360,300]]],[360,740,.68,[[0,72,706],[.5,72,706],[.51,340,300],[4,340,300],[4.01,72,706]]]]){
+  const cats=[1,-1].map(side=>{const cat=new Cat([points[0][1],points[0][2]],pets[0]);cat.prefers=side;cat.size=size;cat.yard={min:[0,0],max:[width,height]};return cat;}),pair=new Pair(cats,reachOf);pair.jump([points[0][1],points[0][2]],width);
+  for(let n=0;n<16*60;n++){if(n===120)cats.forEach((cat,i)=>cat.handle("press",i?"right":"left"));if(n===132)cats.forEach(cat=>cat.handle("release"));
+   pair.step(1/60,between(points,n/60),width);const {xs:[a,b],reach}=pair.places(width);
+   assert.ok(a-reach[0].left-(b+reach[1].right)>4,`overlap at frame ${n}`);assert.ok(b-reach[1].left>-1&&a+reach[0].right<width+1,`off screen at frame ${n}`);}
+  assert.ok(cats.every(cat=>cat.isAsleep),"both cats fall asleep when nothing moves");
+ }
 });

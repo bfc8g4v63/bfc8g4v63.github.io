@@ -1,12 +1,12 @@
 /* 會跑的貓咪：把滑鼠、點擊和捲動交給背景執行緒（cat-worker.ts），再把畫好的圖貼到畫面上。
    貓咪不接收點擊，不會擋到任何按鈕；瀏覽器太舊時就不放貓，網站其他部分照常。 */
 import type {CatEvent,CatPicture,CatTick} from "./cat-worker";
-export {CATS,DEFAULT_CAT,catPortrait} from "./cat-coats";
+export {CHOICES,DEFAULT_CAT,catPortrait} from "./cat-coats";
 const clamp=(v:number,a:number,b:number)=>Math.min(b,Math.max(a,v));
 export function createCat(color:string){
   const el=document.createElement("div"),stop=new AbortController();
   el.className="run-cat";el.setAttribute("aria-hidden","true");el.style.cssText="position:fixed;inset:0;z-index:1200;pointer-events:none;overflow:hidden;contain:strict";
-  const layers=[0,1].map(()=>{const canvas=document.createElement("canvas");canvas.style.cssText="position:absolute;left:0;top:0;visibility:hidden;pointer-events:none";el.appendChild(canvas);return canvas;});
+  const layers=[0,1,2,3].map(()=>{const canvas=document.createElement("canvas");canvas.style.cssText="position:absolute;left:0;top:0;visibility:hidden;pointer-events:none";el.appendChild(canvas);return canvas;});
   document.body.appendChild(el);
   let worker:Worker|undefined,frame=0,redraw=()=>{};
   const destroy=()=>{stop.abort();cancelAnimationFrame(frame);worker?.terminate();el.remove();document.documentElement.classList.remove("has-cat");};
@@ -26,9 +26,9 @@ export function createCat(color:string){
     if(data==="failed"){el.dataset.ready="failed";return;}
     if(data==="ready"){el.dataset.ready="true";document.documentElement.classList.add("has-cat");redraw=()=>{if(calm.matches)begin();};begin();return;}
     busy=false;
-    if(data.cat)[data.cat,data.fuss].forEach((picture,i)=>{const canvas=layers[i];canvas.style.visibility=picture?"visible":"hidden";if(!picture)return;
-      canvas.style.width=picture.bitmap.width/picture.k+"px";canvas.style.height=picture.bitmap.height/picture.k+"px";canvas.style.transform=`translate(${picture.x}px,${picture.y}px)`;pens[i]?.transferFromImageBitmap(picture.bitmap);});
-    el.dataset.clip=data.clip;el.dataset.x=String(data.x);el.dataset.y=String(data.y);};
+    [0,1].forEach(i=>{const one=data[i];if(one&&!one.cat)return;[one?.cat,one?.fuss].forEach((picture,j)=>{const canvas=layers[i+j*2];canvas.style.visibility=picture?"visible":"hidden";if(!picture)return;
+      canvas.style.width=picture.bitmap.width/picture.k+"px";canvas.style.height=picture.bitmap.height/picture.k+"px";canvas.style.transform=`translate(${picture.x}px,${picture.y}px)`;pens[i+j*2]?.transferFromImageBitmap(picture.bitmap);});});
+    el.dataset.cats=JSON.stringify(data.map(({clip,x,y,left,right})=>({clip,x,y,left,right})));el.dataset.clip=data[0].clip;el.dataset.x=String(data[0].x);el.dataset.y=String(data[0].y);};
   const on=(type:string,run:(e:PointerEvent)=>void)=>window.addEventListener(type,run as EventListener,{passive:true,capture:true,signal:stop.signal});
   const tell=(event:CatEvent)=>{if(!calm.matches&&el.dataset.ready==="true"&&events.length<60)events.push(event);};
   on("pointermove",e=>{if(e.pointerType!=="mouse"||calm.matches)return;at=[e.clientX,e.clientY];tell(["move",e.clientX,e.clientY,performance.now()/1000]);});

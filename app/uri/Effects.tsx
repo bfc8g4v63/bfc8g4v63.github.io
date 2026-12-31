@@ -1,18 +1,18 @@
 "use client";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import "./effects.css";
-import {CATS,DEFAULT_CAT,catPortrait,createCat} from "../../lib/uri/cat";
+import {CHOICES,DEFAULT_CAT,catPortrait,createCat} from "../../lib/uri/cat";
 import ClickSpark from "./react-bits/ClickSpark";
 import HoloCard from "./react-bits/HoloCard";
 import Stack from "./react-bits/Stack";
 
-const KEY="uri-cat";
+const KEY="uri-cats",OLD_KEY="uri-cat";
 export type CatChoice={on:boolean;color:string;change:(next:{on?:boolean;color?:string})=>void};
-/* 貓咪設定只存在這台裝置，雙方可以各選各的顏色。 */
+/* 貓咪設定只存在這台裝置，雙方可以各選各的。舊設定只沿用開關，讓大家先看到梨子和花花。 */
 function savedCat() {
  if(typeof window==="undefined")return null;
- let saved:{on?:unknown;color?:unknown}={};try{saved=JSON.parse(localStorage.getItem(KEY)||"{}")||{};}catch{}
- return {on:saved.on!==false,color:typeof saved.color==="string"&&CATS[saved.color]?saved.color:DEFAULT_CAT};
+ let saved:{on?:unknown;color?:unknown}={};try{const mine=localStorage.getItem(KEY);saved=JSON.parse(mine||localStorage.getItem(OLD_KEY)||"{}")||{};if(!mine)saved={on:saved.on};}catch{}
+ return {on:saved.on!==false,color:typeof saved.color==="string"&&CHOICES[saved.color]?saved.color:DEFAULT_CAT};
 }
 export function useCat():CatChoice {
  const [choice,setChoice]=useState(savedCat),cat=useRef<ReturnType<typeof createCat>|null>(null);
@@ -23,8 +23,8 @@ export function useCat():CatChoice {
  return {on,color,change};
 }
 export function CatSettings({cat}:{cat:CatChoice}) {
- return <article className="settings-card"><h3>會跑的貓咪</h3><p>電腦上牠會追著滑鼠跑，手機和平板點哪裡就跑到哪裡。顏色只會記在這台裝置。</p>
-  <div className="cat-colors" role="group" aria-label="貓咪顏色">{Object.entries(CATS).map(([key,[name]])=><button type="button" key={key} aria-pressed={cat.on&&cat.color===key} onClick={()=>cat.change({on:true,color:key})}><img src={catPortrait(key)} alt="" width={56} height={56}/>{name}</button>)}</div>
+ return <article className="settings-card"><h3>會跑的貓咪</h3><p>電腦上牠們會一起追著滑鼠跑，手機和平板點哪裡就跑到哪裡。選擇只會記在這台裝置。</p>
+  <div className="cat-colors" role="group" aria-label="選擇貓咪">{Object.entries(CHOICES).map(([key,[name]])=><button type="button" key={key} aria-pressed={cat.on&&cat.color===key} onClick={()=>cat.change({on:true,color:key})}><img src={catPortrait(key)} alt="" width={key===DEFAULT_CAT?144:56} height={key===DEFAULT_CAT?72:56}/>{name}</button>)}</div>
   <button type="button" className="outline-button" aria-pressed={cat.on} onClick={()=>cat.change({on:!cat.on})}>{cat.on?"讓貓咪休息":"叫貓咪出來"}</button></article>;
 }
 const SPARKS=["#c1efe1","#ffd88a","#ff9aa8","#b9a5ff","#ffffff"];
