@@ -1,0 +1,20 @@
+/* 特效與貓咪。只新增規則，不改動 uri.css 既有的排版。 */
+.has-cat .uri-cursor{display:none!important}
+.uri-app .keepsake-stack{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.keepsake-photo{will-change:transform}
+.keepsake-photo img,.album-stage-image img{-webkit-user-drag:none}
+.memory-card .holo-stage{perspective:900px}
+.holo-stage .memory-photo-frame{will-change:transform}
+.holo-stage .entry-cover{position:relative;touch-action:pan-y pinch-zoom}
+.foil,.shine{position:absolute;pointer-events:none}
+.foil{inset:0;overflow:hidden;opacity:.16;-webkit-mask:repeating-linear-gradient(62deg,#000 0 3px,#0004 4px 9px,#0009 10px 12px);mask:repeating-linear-gradient(62deg,#000 0 3px,#0004 4px 9px,#0009 10px 12px)}
+.foil i,.shine{position:absolute;inset:-100%}
+.foil i{background:repeating-linear-gradient(115deg,#ff5f8f 0,#ffd45e 6%,#6bffb0 12%,#4fd8ff 18%,#a07bff 24%,#ff5f8f 30%)}
+.shine{background:radial-gradient(circle,#fff7 0,#fff0 22%)}
+.cat-colors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.uri-app .cat-colors button{display:grid;justify-items:center;gap:4px;min-height:44px;padding:10px 4px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.04);color:var(--ink);font-size:14px}
+.uri-app .cat-colors button[aria-pressed=true]{background:#c1efe1;border-color:#c1efe1;color:#102725;font-weight:700}
+.cat-colors i{width:32px;height:32px;image-rendering:pixelated;background-size:256px 128px;background-position:-96px -96px}
+@media(prefers-reduced-motion:reduce){.run-cat{transition:none!important}}
+/* 平板寬度時，標題旁的按鈕文字不再被擠成兩行 */
+.uri-app .section-head>button{flex:none;white-space:nowrap}

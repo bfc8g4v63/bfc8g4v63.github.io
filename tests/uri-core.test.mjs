@@ -275,3 +275,12 @@ test("album merging works by touch, mouse and button without breaking narrow lay
  assert.match(css,/\.merge-dialog\{margin:auto;/);
  assert.match(css,/\[data-album-id\] \.entry-foot\{flex-wrap:wrap\}/);
 });
+test("effects and the running cat never block taps, widen narrow pages or ignore reduced motion",async()=>{
+ const [page,effects,cat,view,css,licence]=await Promise.all(["../app/uri/page.tsx","../lib/uri/effects.ts","../lib/uri/cat.ts","../app/uri/Effects.tsx","../app/uri/effects.css","../lib/uri/LICENSE-oneko.txt"].map(path=>readFile(new URL(path,import.meta.url),"utf8")));
+ assert.match(page,/<CatSettings cat=\{cat\}\/>/);assert.match(cat,/pointer-events:none/);assert.match(effects,/prefers-reduced-motion: ?reduce/);assert.match(cat,/prefers-reduced-motion: ?reduce/);
+ assert.match(view,/aria-pressed/);assert.match(css,/\.cat-colors\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+ assert.match(css,/\.uri-app \.cat-colors button\{display:grid;justify-items:center;[^}]*min-height:44px/);
+ assert.match(css,/\.holo-stage \.entry-cover\{[^}]*touch-action:pan-y pinch-zoom/);assert.match(css,/\.foil,\.shine\{position:absolute;pointer-events:none\}/);
+ assert.match(css,/\.section-head>button\{flex:none;white-space:nowrap\}/);
+ assert.match(licence,/Permission is hereby granted/);assert.match(licence,/adryd/);
+});

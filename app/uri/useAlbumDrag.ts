@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef} from "react";
 import {edgeScroll} from "../../lib/uri/album";
+import {swallowGhost} from "../../lib/uri/effects";
 
 const HOLD_MS=350,MOUSE_SLOP=6,TOUCH_SLOP=10;
 type Drag={id:string;card:HTMLElement;pointer:number;touch:boolean;x:number;y:number;startX:number;startY:number;active:boolean;over:HTMLElement|null;ghost:HTMLElement|null;timer:ReturnType<typeof setTimeout>|undefined;frame:number};
@@ -43,7 +44,9 @@ export function useAlbumDrag(enabled:boolean,onDrop:(sourceId:string,targetId:st
   }
   function finish(commit:boolean){
    if(!drag)return;
-   const done=drag;drag=null;clearTimeout(done.timer);cancelAnimationFrame(done.frame);done.ghost?.remove();
+   const done=drag;drag=null;clearTimeout(done.timer);cancelAnimationFrame(done.frame);
+   // A committed drop lets the held photo shrink into the target; it removes itself.
+   if(commit&&done.active&&done.over&&done.ghost)swallowGhost(done.ghost,done.over);else done.ghost?.remove();
    delete done.card.dataset.dragging;done.over?.removeAttribute("data-drop");document.documentElement.classList.remove("uri-album-dragging");
    if(!done.active)return;
    // The browser may still send a click for this press; it must not open the album.

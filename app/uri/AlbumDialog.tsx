@@ -1,6 +1,7 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {albumSwipe,orderAlbumPhotos,stepAlbumIndex} from "../../lib/uri/album";
+import {growFrom,pullDown,shrinkTo} from "../../lib/uri/effects";
 import {ArrowIcon,CloseIcon} from "./Icons";
 
 type AlbumEntry={id:string;title:string;body:string;author:string;startDate:string|null;endDate:string|null;photos:string[];coverPhotoId:string|null};
@@ -19,6 +20,7 @@ export default function AlbumDialog({entry,onClose,onRemove}:Props) {
  const [selectMode,setSelectMode]=useState(false),[picked,setPicked]=useState<Set<string>>(()=>new Set()),[busy,setBusy]=useState(false),[progress,setProgress]=useState(0),[message,setMessage]=useState("");
  const closeRef=useRef<HTMLButtonElement>(null),viewerCloseRef=useRef<HTMLButtonElement>(null),activeThumb=useRef<HTMLButtonElement>(null),thumbReturn=useRef<HTMLButtonElement|null>(null),lastFocused=useRef<HTMLElement|null>(null),touch=useRef<{x:number;y:number}|null>(null);
  const count=photos.length;
+ const gridRef=useRef<HTMLDivElement>(null),stageRef=useRef<HTMLDivElement>(null),closing=useRef(false);
  useEffect(()=>{setPicked(current=>{const available=new Set(entry.photos),remaining=[...current].filter(id=>available.has(id));return remaining.length===current.size?current:new Set(remaining);});},[entry.photos]);
  const move=(direction:number)=>setSelected(value=>value===null||!count?value:stepAlbumIndex(value,direction,count));
  useEffect(()=>{
@@ -27,9 +29,18 @@ export default function AlbumDialog({entry,onClose,onRemove}:Props) {
   return ()=>{document.body.style.overflow=previous;lastFocused.current?.focus();};
  },[]);
  const viewerOpen=selected!==null;
- useEffect(()=>{if(viewerOpen)viewerCloseRef.current?.focus();},[viewerOpen]);
+ useEffect(()=>{if(viewerOpen)viewerCloseRef.current?.focus({preventScroll:true});},[viewerOpen]);
+ const stageImage=()=>stageRef.current?.querySelector<HTMLImageElement>(".album-stage-image img")||null;
+ const closeRequest=useRef<()=>void>(()=>{});
+ useLayoutEffect(()=>{closeRequest.current=closeViewer;});
+ useLayoutEffect(()=>{if(!viewerOpen||!stageRef.current)return;const image=stageImage();if(image&&thumbReturn.current)void growFrom(image,thumbReturn.current);return pullDown(stageRef.current,stageImage,()=>closeRequest.current()).destroy;},[viewerOpen]);
  useEffect(()=>{if(selected!==null)activeThumb.current?.scrollIntoView({block:"nearest",inline:"nearest"});},[selected]);
- function closeViewer(){setSelected(null);requestAnimationFrame(()=>thumbReturn.current?.focus());}
+ async function closeViewer(){
+  if(closing.current||selected===null)return;closing.current=true;
+  const thumb=gridRef.current?.querySelectorAll<HTMLButtonElement>(".album-tile")[selected]||null,viewer=stageRef.current?.closest<HTMLElement>(".album-viewer");
+  if(thumb)thumbReturn.current=thumb;thumb?.scrollIntoView({block:"nearest"});
+  try{if(viewer)await shrinkTo(stageImage(),thumb,viewer);}finally{closing.current=false;setSelected(null);requestAnimationFrame(()=>thumbReturn.current?.focus({preventScroll:true}));}
+ }
  function keyDown(event:React.KeyboardEvent<HTMLElement>){
   if(event.key==="Escape"){event.preventDefault();event.stopPropagation();if(busy)return;if(selected!==null)closeViewer();else if(selectMode){setSelectMode(false);setPicked(new Set());}else onClose();return;}
   if(selected!==null&&(event.key==="ArrowLeft"||event.key==="ArrowRight")){event.preventDefault();move(event.key==="ArrowLeft"?-1:1);return;}
@@ -58,13 +69,13 @@ export default function AlbumDialog({entry,onClose,onRemove}:Props) {
    <p className="album-author">由 {entry.author} 留下</p>
    {message&&<p className="album-feedback" role="status">{message}</p>}
    {count>0&&<div className="album-select-heading"><button type="button" className="album-select-toggle" disabled={busy} onClick={()=>{setSelectMode(value=>!value);setPicked(new Set());setMessage("");}}>{selectMode?"完成選取":"選取照片"}</button></div>}
-   {count===0?<p className="album-empty">這則回憶目前沒有照片，可以在編輯內容時再加入。</p>:<div className="album-grid">{photos.slice(0,limit).map((id,index)=><button type="button" key={id} className={`album-tile${selectMode?" is-selectable":""}`} aria-label={`${selectMode?"選取":"查看"}第 ${index+1} 張照片`} aria-pressed={selectMode?picked.has(id):undefined} disabled={busy} onClick={event=>{if(selectMode)togglePhoto(id);else{thumbReturn.current=event.currentTarget;setSelected(index);}}}><Photo id={id} alt=""/>{selectMode&&<span className="album-check" aria-hidden="true">{picked.has(id)&&<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L19 7"/></svg>}</span>}</button>)}</div>}
+   {count===0?<p className="album-empty">這則回憶目前沒有照片，可以在編輯內容時再加入。</p>:<div ref={gridRef} className="album-grid">{photos.slice(0,limit).map((id,index)=><button type="button" key={id} className={`album-tile${selectMode?" is-selectable":""}`} aria-label={`${selectMode?"選取":"查看"}第 ${index+1} 張照片`} aria-pressed={selectMode?picked.has(id):undefined} disabled={busy} onClick={event=>{if(selectMode)togglePhoto(id);else{thumbReturn.current=event.currentTarget;setSelected(index);}}}><Photo id={id} alt=""/>{selectMode&&<span className="album-check" aria-hidden="true">{picked.has(id)&&<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L19 7"/></svg>}</span>}</button>)}</div>}
    {limit<count&&<button type="button" className="album-more" disabled={busy} onClick={()=>setLimit(value=>value+BATCH)}>載入更多照片（還有 {count-limit} 張）</button>}
    {selectMode&&<div className="album-selection-bar"><span aria-live="polite">已選 {picked.size} / {count} 張{busy?` · 已處理 ${progress} 張`:""}</span><div><button type="button" disabled={busy} onClick={()=>setPicked(picked.size===count?new Set():new Set(photos))}>{picked.size===count?"取消全選":`全選 ${count} 張`}</button><button type="button" className="album-remove-selected" disabled={busy||picked.size===0} onClick={removeSelected}>{busy?"正在移除…":"移到回收桶"}</button></div></div>}
   </section>
   {selected!==null&&photos[selected]&&<section className="album-viewer" role="dialog" aria-modal="true" aria-label={`${entry.title} 的照片檢視`}>
    <header className="album-viewer-head"><div><strong>{entry.title}</strong><span aria-live="polite">{selected+1} / {count}</span></div><button type="button" ref={viewerCloseRef} className="album-close" aria-label="返回相簿" onClick={closeViewer}><CloseIcon/></button></header>
-   <div className="album-stage" onTouchStart={event=>{if(event.touches.length===1)touch.current={x:event.touches[0].clientX,y:event.touches[0].clientY};else touch.current=null;}} onTouchEnd={event=>{const start=touch.current;touch.current=null;if(!start||event.changedTouches.length!==1)return;const dx=event.changedTouches[0].clientX-start.x,dy=event.changedTouches[0].clientY-start.y;const direction=albumSwipe(dx,dy);if(direction)move(direction);}}>
+   <div ref={stageRef} className="album-stage" onTouchStart={event=>{if(event.touches.length===1)touch.current={x:event.touches[0].clientX,y:event.touches[0].clientY};else touch.current=null;}} onTouchEnd={event=>{const start=touch.current;touch.current=null;if(!start||event.changedTouches.length!==1)return;const dx=event.changedTouches[0].clientX-start.x,dy=event.changedTouches[0].clientY-start.y;const direction=albumSwipe(dx,dy);if(direction)move(direction);}}>
     {count>1&&<button type="button" className="viewer-arrow viewer-prev" aria-label="上一張照片" onClick={()=>move(-1)}><ArrowIcon direction="left"/></button>}
     <div className="album-stage-image"><Photo key={photos[selected]} id={photos[selected]} alt={`${entry.title}，第 ${selected+1} 張照片`} large/></div>
     {count>1&&<button type="button" className="viewer-arrow viewer-next" aria-label="下一張照片" onClick={()=>move(1)}><ArrowIcon direction="right"/></button>}
