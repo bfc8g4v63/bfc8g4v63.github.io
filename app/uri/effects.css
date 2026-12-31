@@ -1,20 +1,35 @@
 /* 特效與貓咪。只新增規則，不改動 uri.css 既有的排版。 */
 .has-cat .uri-cursor{display:none!important}
-.uri-app .keepsake-stack{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.keepsake-photo{will-change:transform}
-.keepsake-photo img,.album-stage-image img{-webkit-user-drag:none}
-.memory-card .holo-stage{perspective:900px}
-.holo-stage .memory-photo-frame{will-change:transform}
+.album-stage-image img{-webkit-user-drag:none}
+.uri-sparks>span:last-child{z-index:1100!important}
+.keepsake-stack{padding:0;cursor:grab}
+.keepsake-stack .stack{position:absolute;left:15%;top:8%;width:70%;height:80%}
+.keepsake-stack .stack:focus-visible{outline:3px solid #a6e7e3;outline-offset:6px;border-radius:8px}
+.keepsake-card{display:flex;flex-direction:column;width:100%;height:100%;padding:8px 8px 10px;background:#eceae1;color:#596d6a}
+.keepsake-stack .keepsake-card img{flex:1;min-height:0}
+.keepsake-card span{flex:none;text-align:center;font-size:10px;letter-spacing:.1em;margin-top:7px}
+.uri-app .keepsake-open{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);min-height:44px;padding:9px 16px;border:0;border-radius:999px;background:#c1efe1;color:#102725;white-space:nowrap}
+.uri-app .keepsake-open:not(:focus-visible){width:1px;height:1px;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%)}
 .holo-stage .entry-cover{position:relative;touch-action:pan-y pinch-zoom}
-.foil,.shine{position:absolute;pointer-events:none}
-.foil{inset:0;overflow:hidden;opacity:.16;-webkit-mask:repeating-linear-gradient(62deg,#000 0 3px,#0004 4px 9px,#0009 10px 12px);mask:repeating-linear-gradient(62deg,#000 0 3px,#0004 4px 9px,#0009 10px 12px)}
-.foil i,.shine{position:absolute;inset:-100%}
-.foil i{background:repeating-linear-gradient(115deg,#ff5f8f 0,#ffd45e 6%,#6bffb0 12%,#4fd8ff 18%,#a07bff 24%,#ff5f8f 30%)}
-.shine{background:radial-gradient(circle,#fff7 0,#fff0 22%)}
+.uri-app .memory-card .holo-stage .entry-cover:has(.holo-card[data-ready]){overflow:visible;border-color:transparent;background:none;box-shadow:none}
+.holo-stage .entry-cover:has(.holo-card[data-ready])>.entry-photo{opacity:0}
+.holo-stage .memory-photo-nav{z-index:1}
+.uri-opening{position:fixed;inset:0;z-index:1300;display:grid;place-content:center;justify-items:center;gap:22px;overflow:hidden;perspective:900px;cursor:pointer;animation:opening-failsafe .01s 5s forwards}
+.uri-opening i{display:block}
+.opening-shade{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,#1b3a48 0,#0a1720 62%)}
+.opening-bar{position:absolute;left:0;right:0;height:14vh;background:#03070a;transform:scaleY(0)}
+.opening-bar.is-top{top:0;transform-origin:50% 0}
+.opening-bar.is-bottom{bottom:0;transform-origin:50% 100%}
+.opening-title{position:relative;display:flex;font:700 clamp(92px,22vw,190px)/1 "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif}
+.opening-title b{color:#d9fbf0;opacity:0;text-shadow:0 0 46px rgba(163,229,227,.55)}
+.uri-opening .opening-line{position:relative;width:min(62vw,430px);height:1px;opacity:0;background:linear-gradient(90deg,transparent,#c1efe1,#ffd1e2,transparent)}
+.opening-note{position:relative;margin-right:-.28em;color:#bcd3d8;font-size:clamp(10px,2.4vw,13px);letter-spacing:.28em;white-space:nowrap;opacity:0}
+@keyframes opening-failsafe{to{visibility:hidden}}
 .cat-colors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
 .uri-app .cat-colors button{display:grid;justify-items:center;gap:4px;min-height:44px;padding:10px 4px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.04);color:var(--ink);font-size:14px}
 .uri-app .cat-colors button[aria-pressed=true]{background:#c1efe1;border-color:#c1efe1;color:#102725;font-weight:700}
-.cat-colors i{width:32px;height:32px;image-rendering:pixelated;background-size:256px 128px;background-position:-96px -96px}
-@media(prefers-reduced-motion:reduce){.run-cat{transition:none!important}}
+.cat-colors img{display:block;width:56px;height:56px}
+@media(max-width:700px){.keepsake-card{padding:5px 5px 7px}.keepsake-card span{font-size:8px;margin-top:4px}}
+@media(prefers-reduced-motion:reduce){.uri-opening{display:none}}
 /* 平板寬度時，標題旁的按鈕文字不再被擠成兩行 */
 .uri-app .section-head>button{flex:none;white-space:nowrap}

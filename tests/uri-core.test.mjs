@@ -276,11 +276,22 @@ test("album merging works by touch, mouse and button without breaking narrow lay
  assert.match(css,/\[data-album-id\] \.entry-foot\{flex-wrap:wrap\}/);
 });
 test("effects and the running cat never block taps, widen narrow pages or ignore reduced motion",async()=>{
- const [page,effects,cat,view,css,licence]=await Promise.all(["../app/uri/page.tsx","../lib/uri/effects.ts","../lib/uri/cat.ts","../app/uri/Effects.tsx","../app/uri/effects.css","../lib/uri/LICENSE-oneko.txt"].map(path=>readFile(new URL(path,import.meta.url),"utf8")));
- assert.match(page,/<CatSettings cat=\{cat\}\/>/);assert.match(cat,/pointer-events:none/);assert.match(effects,/prefers-reduced-motion: ?reduce/);assert.match(cat,/prefers-reduced-motion: ?reduce/);
+ const [page,effects,cat,view,css]=await Promise.all(["../app/uri/page.tsx","../lib/uri/effects.ts","../lib/uri/cat.ts","../app/uri/Effects.tsx","../app/uri/effects.css"].map(path=>readFile(new URL(path,import.meta.url),"utf8")));
+ assert.match(page,/<CatSettings cat=\{cat\}\/>/);assert.match(cat,/pointer-events:none/);assert.match(cat,/new Worker\(new URL\("\.\/cat-worker\.ts"/);
+ for(const source of [effects,cat,view])assert.match(source,/prefers-reduced-motion: ?reduce/);
  assert.match(view,/aria-pressed/);assert.match(css,/\.cat-colors\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
  assert.match(css,/\.uri-app \.cat-colors button\{display:grid;justify-items:center;[^}]*min-height:44px/);
- assert.match(css,/\.holo-stage \.entry-cover\{[^}]*touch-action:pan-y pinch-zoom/);assert.match(css,/\.foil,\.shine\{position:absolute;pointer-events:none\}/);
+ assert.match(css,/\.holo-stage \.entry-cover\{[^}]*touch-action:pan-y pinch-zoom/);
  assert.match(css,/\.section-head>button\{flex:none;white-space:nowrap\}/);
- assert.match(licence,/Permission is hereby granted/);assert.match(licence,/adryd/);
+});
+test("the opening can always be skipped, plays once and loads GSAP only when needed",async()=>{
+ const [view,css]=await Promise.all(["../app/uri/Effects.tsx","../app/uri/effects.css"].map(path=>readFile(new URL(path,import.meta.url),"utf8")));
+ assert.match(view,/onPointerDown=\{\(\)=>setDone\(true\)\}/);assert.match(view,/addEventListener\("keydown",finish\)/);assert.match(view,/sessionStorage\.setItem\(OPENED/);
+ assert.match(view,/import\("gsap"\)/);assert.doesNotMatch(view,/from "gsap"/);assert.match(css,/animation:opening-failsafe/);
+});
+test("third-party cat and components keep their licences and every cat has a portrait",async()=>{
+ const [cat,purrsor,bits]=await Promise.all(["../lib/uri/cat-coats.ts","../lib/uri/purrsor/LICENSE","../app/uri/react-bits/LICENSE.md"].map(path=>readFile(new URL(path,import.meta.url),"utf8")));
+ assert.match(purrsor,/MIT License[\s\S]*Leolty/);assert.match(bits,/Commons Clause[\s\S]*David Haz/);
+ const colors=[...cat.matchAll(/^  (\w+):\["/gm)].map(match=>match[1]);assert.equal(colors.length,6);
+ for(const color of colors)assert.ok((await readFile(new URL(`../public/uri-cats/${color}.webp`,import.meta.url))).length>1000);
 });
