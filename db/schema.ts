@@ -443,6 +443,12 @@ export const uriPhotos = sqliteTable("uri_photos", {
   byteSize: integer("byte_size").notNull(), createdAt: text("created_at").notNull(),
 }, (t) => [index("uri_photos_entry").on(t.entryId)]);
 
+// Remembers what each merge moved, so restoring the source album can undo it.
+export const uriAlbumMerges = sqliteTable("uri_album_merges", {
+  sourceId: text("source_id").primaryKey().notNull(), targetId: text("target_id").notNull(), mergeId: text("merge_id").notNull(),
+  targetBody: text("target_body").notNull(), mergedBody: text("merged_body").notNull(), photoIds: text("photo_ids").notNull(), createdAt: text("created_at").notNull(),
+});
+
 export const uriPhotoCovers = sqliteTable("uri_photo_covers", {
   entryId: text("entry_id").primaryKey().notNull().references(() => uriEntries.id, { onDelete: "cascade" }),
   photoId: text("photo_id").notNull().references(() => uriPhotos.id, { onDelete: "cascade" }),

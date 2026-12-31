@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {entryView,taipeiDate,validDate,monthDays,changeDatePart,shiftCalendarMonth,firstWeekday,dateWheelIndex,slowDateWheel} from "../lib/uri/core.ts";
 import proxy from "../cloudflare/gooddays-proxy-worker.mjs";
-import {albumSwipe,orderAlbumPhotos,stepAlbumIndex} from "../lib/uri/album.ts";
+import {albumSwipe,edgeScroll,mergeAlbumText,orderAlbumPhotos,stepAlbumIndex} from "../lib/uri/album.ts";
 import {splitPhotoBatches} from "../lib/uri/photo-batches.ts";
 import {uploadPhoto} from "../lib/uri/photo-upload.ts";
 import {createPendingPhotos} from "../lib/uri/photo-selection.ts";
@@ -257,4 +257,21 @@ test("album bulk controls remain centered and explicitly select the whole album"
  assert.match(css,/\.album-selection-bar>div\{display:flex;align-items:center;justify-content:center;gap:9px/);
  assert.match(css,/\.uri-app \.album-select-toggle,\.uri-app \.album-selection-bar button\{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 16px/);
  assert.match(css,/@media\(max-width:700px\)\{\.album-selection-bar\{bottom:-22px;flex-direction:column;align-items:stretch;text-align:center/);
+});
+
+test("merged albums keep both texts and never cut words off",()=>{
+ assert.equal(mergeAlbumText("乙","甲"),"乙\n\n甲");assert.equal(mergeAlbumText(""," 甲 "),"甲");assert.equal(mergeAlbumText("乙",""),"乙");
+ assert.equal(mergeAlbumText("字".repeat(1000),"字".repeat(998)).length,2000);assert.equal(mergeAlbumText("字".repeat(1000),"字".repeat(999)),null);
+});
+test("a held album scrolls the page only near the screen edges",()=>{
+ assert.equal(edgeScroll(400,800),0);assert.ok(edgeScroll(10,800)<0);assert.ok(edgeScroll(790,800)>0);assert.equal(edgeScroll(90,800),0);
+});
+test("album merging works by touch, mouse and button without breaking narrow layouts",async()=>{
+ const [page,drag,css]=await Promise.all(["../app/uri/page.tsx","../app/uri/useAlbumDrag.ts","../app/uri/uri.css"].map(path=>readFile(new URL(path,import.meta.url),"utf8")));
+ assert.match(page,/合併到…/);assert.match(page,/onClick=\{undoMerge\}>復原/);
+ assert.match(drag,/pointercancel/);assert.match(drag,/"touchmove",touchMove,\{passive:false\}/);
+ assert.match(css,/\.uri-app \.merge-toast button\{[^}]*align-items:center;justify-content:center;min-height:44px/);
+ assert.match(css,/\.merge-toast\{[^}]*max-width:calc\(100vw - 32px\)/);
+ assert.match(css,/\.merge-dialog\{margin:auto;/);
+ assert.match(css,/\[data-album-id\] \.entry-foot\{flex-wrap:wrap\}/);
 });

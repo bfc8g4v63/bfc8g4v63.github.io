@@ -3,6 +3,7 @@ import { getMemorySession } from "../../memory/auth";
 import { streamZip, textStream } from "../../memory/zip";
 import { rateLimit } from "../../rate-limit";
 import { entryView, taipeiDate, validDate } from "../../../../lib/uri/core";
+import { mergeAlbumText } from "../../../../lib/uri/album";
 import { readPreference, writePreference, splitPreferenceTitles } from "../../../../lib/uri/preferences";
 
 type Bindings = { DB: D1Database; URI_BUCKET?: R2Bucket; URI_SETUP_CODE?: string; URI_SEED_JSON?: string; MEMORY_PUBLIC_ORIGIN?: string };
@@ -18,6 +19,11 @@ let removedPhotoTableReady: Promise<unknown> | null = null;
 function ensureRemovedPhotoTable() {
   if (!removedPhotoTableReady) removedPhotoTableReady = runtime.DB.prepare("CREATE TABLE IF NOT EXISTS uri_removed_photos (photo_id TEXT PRIMARY KEY NOT NULL REFERENCES uri_photos(id) ON DELETE CASCADE, removed_at TEXT NOT NULL)").run().catch(error=>{removedPhotoTableReady=null;throw error;});
   return removedPhotoTableReady;
+}
+let mergeTableReady: Promise<unknown> | null = null;
+function ensureMergeTable() {
+  if (!mergeTableReady) mergeTableReady = runtime.DB.prepare("CREATE TABLE IF NOT EXISTS uri_album_merges (source_id TEXT PRIMARY KEY NOT NULL, target_id TEXT NOT NULL, merge_id TEXT NOT NULL, target_body TEXT NOT NULL, merged_body TEXT NOT NULL, photo_ids TEXT NOT NULL, created_at TEXT NOT NULL)").run().catch(error=>{mergeTableReady=null;throw error;});
+  return mergeTableReady;
 }
 async function readPhotoBytes(request:Request):Promise<Uint8Array|null> {
   const reader=request.body?.getReader(); if(!reader) return null;
@@ -113,6 +119,30 @@ export async function POST(request:Request) {
    await runtime.DB.batch([runtime.DB.prepare("UPDATE uri_invites SET consumed_at=? WHERE consumed_at IS NULL").bind(now.toISOString()),runtime.DB.prepare("INSERT INTO uri_invites (id,token_hash,expires_at,created_at) VALUES (?,?,?,?)").bind(crypto.randomUUID(),await digest(code),new Date(now.getTime()+24*3600*1000).toISOString(),now.toISOString())]);
    return json({code,expiresHours:24});
   }
+  if(path[0]==="entries" && path[1]==="merge") {
+   const data=await readBody(request),sourceId=clean(data.sourceId,100),targetId=clean(data.targetId,100),sourceVersion=Number(data.sourceVersion),targetVersion=Number(data.targetVersion);
+   if(!sourceId||!targetId||sourceId===targetId||!Number.isInteger(sourceVersion)||!Number.isInteger(targetVersion)) return json({error:"請選擇兩本不同的相簿"},400);
+   await ensureCoverTable();await ensureRemovedPhotoTable();await ensureMergeTable();
+   const rows=await runtime.DB.prepare("SELECT id,kind,body,start_date,end_date,state,version FROM uri_entries WHERE id IN (?,?) AND deleted_at IS NULL").bind(sourceId,targetId).all<Pick<Row,"id"|"kind"|"body"|"start_date"|"end_date"|"state"|"version">>();
+   const source=(rows.results||[]).find(row=>row.id===sourceId),target=(rows.results||[]).find(row=>row.id===targetId);
+   if(!source||!target) return json({error:"找不到相簿，請重新整理"},404);
+   const today=taipeiDate();
+   if(![source,target].every(row=>["memory","past-plan"].includes(entryView({kind:row.kind,startDate:row.start_date,endDate:row.end_date,state:row.state},today)))) return json({error:"只能合併回憶裡的相簿"},400);
+   const mergedBody=mergeAlbumText(target.body,source.body);if(mergedBody===null) return json({error:"兩本相簿的文字合起來超過 2000 字，請先縮短再合併"},400);
+   const mergeId=crypto.randomUUID(),now=new Date().toISOString(),merged="EXISTS (SELECT 1 FROM uri_album_merges WHERE merge_id=?)",visible="NOT EXISTS (SELECT 1 FROM uri_removed_photos r WHERE r.photo_id=p.id)";
+   // One transaction. The first statement records the merge only while both albums are unchanged; every later one depends on that record.
+   const results=await runtime.DB.batch([
+    runtime.DB.prepare("INSERT OR REPLACE INTO uri_album_merges (source_id,target_id,merge_id,target_body,merged_body,photo_ids,created_at) SELECT s.id,t.id,?,t.body,?,(SELECT json_group_array(p.id) FROM uri_photos p WHERE p.entry_id=s.id),? FROM uri_entries s JOIN uri_entries t ON t.id=? AND t.version=? AND t.deleted_at IS NULL WHERE s.id=? AND s.version=? AND s.deleted_at IS NULL").bind(mergeId,mergedBody,now,targetId,targetVersion,sourceId,sourceVersion),
+    // Pin the target's current cover, because older incoming photos would otherwise sort ahead of it.
+    runtime.DB.prepare(`INSERT OR IGNORE INTO uri_photo_covers (entry_id,photo_id) SELECT p.entry_id,p.id FROM uri_photos p WHERE p.entry_id=? AND ${visible} AND ${merged} ORDER BY p.created_at,p.id LIMIT 1`).bind(targetId,mergeId),
+    runtime.DB.prepare(`UPDATE uri_photos SET entry_id=? WHERE entry_id=? AND ${merged}`).bind(targetId,sourceId,mergeId),
+    // An empty target takes over the source's cover.
+    runtime.DB.prepare(`INSERT OR IGNORE INTO uri_photo_covers (entry_id,photo_id) SELECT ?,c.photo_id FROM uri_photo_covers c WHERE c.entry_id=? AND ${merged}`).bind(targetId,sourceId,mergeId),
+    runtime.DB.prepare(`UPDATE uri_entries SET body=?,version=version+1,updated_at=? WHERE id=? AND ${merged}`).bind(mergedBody,now,targetId,mergeId),
+    runtime.DB.prepare(`UPDATE uri_entries SET deleted_at=?,updated_at=?,version=version+1 WHERE id=? AND ${merged}`).bind(now,now,sourceId,mergeId),
+   ]);
+   return results[0].meta.changes?json({ok:true,moved:results[2].meta.changes,sourceVersion:sourceVersion+1}):json({error:"內容已有變更，請重新整理"},409);
+  }
   if(path[0]==="entries") {
    const data=await readBody(request); const input=parseInput(data); if(!input) return json({error:"請檢查標題、對象與分類"},400);
    const titles=input.kind==="preference" ? splitPreferenceTitles(data.title) : [input.title];
@@ -169,7 +199,22 @@ export async function PATCH(request:Request) {
    const selected=await runtime.DB.prepare("INSERT INTO uri_photo_covers (entry_id,photo_id) SELECT e.id,p.id FROM uri_entries e JOIN uri_photos p ON p.entry_id=e.id WHERE e.id=? AND p.id=? AND e.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM uri_removed_photos r WHERE r.photo_id=p.id) ON CONFLICT(entry_id) DO UPDATE SET photo_id=excluded.photo_id").bind(path[1],photoId).run();
    return selected.meta.changes?json({ok:true}):json({error:"找不到這筆回憶的照片"},404);
   }
-  if(data.action==="restore") {const result=await runtime.DB.prepare("UPDATE uri_entries SET deleted_at=NULL,version=version+1,updated_at=? WHERE id=? AND version=? AND deleted_at IS NOT NULL AND state != 'purging'").bind(now,path[1],version).run();return result.meta.changes?json({ok:true}):json({error:"內容已有變更，請重新整理"},409);}
+  if(data.action==="restore") {
+   await ensureCoverTable();await ensureMergeTable();
+   // Photos that travelled on into a third album come back one merge at a time.
+   const onward=await runtime.DB.prepare("SELECT t.title FROM uri_album_merges m JOIN uri_album_merges n ON n.source_id=m.target_id JOIN uri_entries t ON t.id=m.target_id WHERE m.source_id=? AND t.deleted_at IS NOT NULL").bind(path[1]).first<{title:string}>();
+   if(onward) return json({error:`這本相簿的照片已隨「${onward.title}」併入另一本，請先還原「${onward.title}」`},409);
+   const restored="EXISTS (SELECT 1 FROM uri_entries e WHERE e.id=? AND e.deleted_at IS NULL AND e.version=? AND e.updated_at=?)",guard=[path[1],version+1,now];
+   // Restoring a merged album also undoes the merge: its photos return, and the target's text does too unless it was edited since.
+   const results=await runtime.DB.batch([
+    runtime.DB.prepare("UPDATE uri_entries SET deleted_at=NULL,version=version+1,updated_at=? WHERE id=? AND version=? AND deleted_at IS NOT NULL AND state != 'purging'").bind(now,path[1],version),
+    runtime.DB.prepare(`UPDATE uri_photos SET entry_id=? WHERE entry_id=(SELECT target_id FROM uri_album_merges WHERE source_id=?) AND id IN (SELECT j.value FROM uri_album_merges m,json_each(m.photo_ids) j WHERE m.source_id=?) AND ${restored}`).bind(path[1],path[1],path[1],...guard),
+    runtime.DB.prepare(`UPDATE uri_entries SET body=(SELECT target_body FROM uri_album_merges WHERE source_id=?),version=version+1,updated_at=? WHERE id=(SELECT target_id FROM uri_album_merges WHERE source_id=?) AND body=(SELECT merged_body FROM uri_album_merges WHERE source_id=?) AND state != 'purging' AND ${restored}`).bind(path[1],now,path[1],path[1],...guard),
+    runtime.DB.prepare(`DELETE FROM uri_photo_covers WHERE entry_id=(SELECT target_id FROM uri_album_merges WHERE source_id=?) AND NOT EXISTS (SELECT 1 FROM uri_photos p WHERE p.id=uri_photo_covers.photo_id AND p.entry_id=uri_photo_covers.entry_id) AND ${restored}`).bind(path[1],...guard),
+    runtime.DB.prepare(`DELETE FROM uri_album_merges WHERE source_id=? AND ${restored}`).bind(path[1],...guard),
+   ]);
+   return results[0].meta.changes?json({ok:true}):json({error:"內容已有變更，請重新整理"},409);
+  }
   const input=parseInput(data); if(!input) return json({error:"請檢查標題與日期"},400);
   const original=await runtime.DB.prepare("SELECT e.author_id,e.kind,e.category,m.role AS author_role FROM uri_entries e JOIN uri_members m ON m.id=e.author_id WHERE e.id=? AND e.deleted_at IS NULL").bind(path[1]).first<{author_id:string;kind:string;category:string;author_role:string}>();
   if(!original) return json({error:"找不到內容"},404); if(original.kind!==input.kind) return json({error:"不能變更內容種類"},400);
@@ -199,7 +244,7 @@ export async function DELETE(request:Request) {
    const photos=await runtime.DB.prepare("SELECT object_key FROM uri_photos WHERE entry_id=?").bind(path[1]).all<{object_key:string}>();
    if((photos.results||[]).length&&!runtime.URI_BUCKET) return json({error:"照片儲存尚未連線，請稍後重試永久刪除"},503);
    for(const photo of photos.results||[]) await runtime.URI_BUCKET!.delete(photo.object_key);
-   await ensureCoverTable();await ensureRemovedPhotoTable(); await runtime.DB.batch([runtime.DB.prepare("DELETE FROM uri_photo_covers WHERE entry_id=?").bind(path[1]),runtime.DB.prepare("DELETE FROM uri_removed_photos WHERE photo_id IN (SELECT id FROM uri_photos WHERE entry_id=?)").bind(path[1]),runtime.DB.prepare("DELETE FROM uri_photos WHERE entry_id=?").bind(path[1]),runtime.DB.prepare("DELETE FROM uri_entries WHERE id=? AND state='purging' AND deleted_at IS NOT NULL").bind(path[1])]);
+   await ensureCoverTable();await ensureRemovedPhotoTable();await ensureMergeTable(); await runtime.DB.batch([runtime.DB.prepare("DELETE FROM uri_album_merges WHERE source_id=? OR target_id=?").bind(path[1],path[1]),runtime.DB.prepare("DELETE FROM uri_photo_covers WHERE entry_id=?").bind(path[1]),runtime.DB.prepare("DELETE FROM uri_removed_photos WHERE photo_id IN (SELECT id FROM uri_photos WHERE entry_id=?)").bind(path[1]),runtime.DB.prepare("DELETE FROM uri_photos WHERE entry_id=?").bind(path[1]),runtime.DB.prepare("DELETE FROM uri_entries WHERE id=? AND state='purging' AND deleted_at IS NOT NULL").bind(path[1])]);
    return json({ok:true});
   }
   if(path[0]!=="entries"||!path[1]) return json({error:"找不到內容"},404);
