@@ -279,8 +279,7 @@ test("effects and the running cat never block taps, widen narrow pages or ignore
  const [page,effects,cat,view,css]=await Promise.all(["../app/uri/page.tsx","../lib/uri/effects.ts","../lib/uri/cat.ts","../app/uri/Effects.tsx","../app/uri/effects.css"].map(path=>readFile(new URL(path,import.meta.url),"utf8")));
  assert.match(page,/<CatSettings cat=\{cat\}\/>/);assert.match(cat,/pointer-events:none/);assert.match(cat,/new Worker\(new URL\("\.\/cat-worker\.ts"/);
  for(const source of [effects,cat,view])assert.match(source,/prefers-reduced-motion: ?reduce/);
- assert.match(view,/aria-pressed/);assert.match(css,/\.cat-colors\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
- assert.match(css,/\.uri-app \.cat-colors button\{display:grid;justify-items:center;[^}]*min-height:44px/);
+ assert.match(view,/aria-pressed/);assert.match(css,/\.cat-portrait\{[^}]*max-width:100%/);
  assert.match(css,/\.holo-stage \.entry-cover\{[^}]*touch-action:pan-y pinch-zoom/);
  assert.match(css,/\.section-head>button\{flex:none;white-space:nowrap\}/);
 });
@@ -289,11 +288,10 @@ test("the opening can always be skipped, plays once and loads GSAP only when nee
  assert.match(view,/onPointerDown=\{\(\)=>setDone\(true\)\}/);assert.match(view,/addEventListener\("keydown",finish\)/);assert.match(view,/sessionStorage\.setItem\(OPENED/);
  assert.match(view,/import\("gsap"\)/);assert.doesNotMatch(view,/from "gsap"/);assert.match(css,/animation:opening-failsafe/);
 });
-test("third-party cat and components keep their licences and every cat has a portrait",async()=>{
+test("third-party cat and components keep their licences and the cats have a portrait",async()=>{
  const [cat,purrsor,bits]=await Promise.all(["../lib/uri/cat-coats.ts","../lib/uri/purrsor/LICENSE","../app/uri/react-bits/LICENSE.md"].map(path=>readFile(new URL(path,import.meta.url),"utf8")));
  assert.match(purrsor,/MIT License[\s\S]*Leolty/);assert.match(bits,/Commons Clause[\s\S]*David Haz/);
- const colors=[...cat.matchAll(/^  (\w+):\["/gm)].map(match=>match[1]);assert.equal(colors.length,6);
- for(const color of ["pair",...colors])assert.ok((await readFile(new URL(`../public/uri-cats/${color}.webp`,import.meta.url))).length>1000);
+ assert.match(cat,/COATS[^\n]*\[\[1,pear\],\[0,flower\]\]/);assert.ok((await readFile(new URL("../public/uri-cats/pair.webp",import.meta.url))).length>1000);
 });
 test("the two cats keep apart, keep their sides and stay on the screen",async()=>{
  const {Pair}=await import("../lib/uri/cat-pair.ts"),{Cat,Silhouette,pets}=await import("../lib/uri/purrsor/cat.js");

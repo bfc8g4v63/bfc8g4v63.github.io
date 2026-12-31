@@ -25,12 +25,8 @@
 .uri-opening .opening-line{position:relative;width:min(62vw,430px);height:1px;opacity:0;background:linear-gradient(90deg,transparent,#c1efe1,#ffd1e2,transparent)}
 .opening-note{position:relative;margin-right:-.28em;color:#bcd3d8;font-size:clamp(10px,2.4vw,13px);letter-spacing:.28em;white-space:nowrap;opacity:0}
 @keyframes opening-failsafe{to{visibility:hidden}}
-.cat-colors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
-.uri-app .cat-colors button{display:grid;justify-items:center;gap:4px;min-height:44px;padding:10px 4px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.04);color:var(--ink);font-size:14px}
-.uri-app .cat-colors button[aria-pressed=true]{background:#c1efe1;border-color:#c1efe1;color:#102725;font-weight:700}
-.cat-colors img{display:block;width:56px;height:56px}
-.uri-app .cat-colors button:first-child{grid-column:1/-1}
-.cat-colors button:first-child img{width:144px;height:72px}
+.cat-portrait{display:block;width:192px;max-width:100%;height:auto;margin:14px auto;transition:opacity .2s}
+.cat-portrait[data-resting]{opacity:.35}
 @media(max-width:700px){.keepsake-card{padding:5px 5px 7px}.keepsake-card span{font-size:8px;margin-top:4px}}
 @media(prefers-reduced-motion:reduce){.uri-opening{display:none}}
 /* 平板寬度時，標題旁的按鈕文字不再被擠成兩行 */

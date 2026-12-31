@@ -1,31 +1,28 @@
 "use client";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import "./effects.css";
-import {CHOICES,DEFAULT_CAT,catPortrait,createCat} from "../../lib/uri/cat";
+import {CATS_PORTRAIT,createCat} from "../../lib/uri/cat";
 import ClickSpark from "./react-bits/ClickSpark";
 import HoloCard from "./react-bits/HoloCard";
 import Stack from "./react-bits/Stack";
 
 const KEY="uri-cats",OLD_KEY="uri-cat";
-export type CatChoice={on:boolean;color:string;change:(next:{on?:boolean;color?:string})=>void};
-/* 貓咪設定只存在這台裝置，雙方可以各選各的。舊設定只沿用開關，讓大家先看到梨子和花花。 */
-function savedCat() {
+export type CatChoice={on:boolean;turn:(on:boolean)=>void};
+/* 要不要放貓咪出來只存在這台裝置。 */
+function savedOn() {
  if(typeof window==="undefined")return null;
- let saved:{on?:unknown;color?:unknown}={};try{const mine=localStorage.getItem(KEY);saved=JSON.parse(mine||localStorage.getItem(OLD_KEY)||"{}")||{};if(!mine)saved={on:saved.on};}catch{}
- return {on:saved.on!==false,color:typeof saved.color==="string"&&CHOICES[saved.color]?saved.color:DEFAULT_CAT};
+ try{return (JSON.parse(localStorage.getItem(KEY)||localStorage.getItem(OLD_KEY)||"{}")||{}).on!==false;}catch{return true;}
 }
 export function useCat():CatChoice {
- const [choice,setChoice]=useState(savedCat),cat=useRef<ReturnType<typeof createCat>|null>(null);
- const on=choice?.on??true,color=choice?.color??DEFAULT_CAT;
- useEffect(()=>{if(!on)return;const made=createCat(DEFAULT_CAT);cat.current=made;return()=>{made.destroy();cat.current=null;};},[on]);
- useEffect(()=>{cat.current?.setColor(color);},[on,color]);
- const change=useCallback((next:{on?:boolean;color?:string})=>setChoice(old=>{const value={on:true,color:DEFAULT_CAT,...old,...next};try{localStorage.setItem(KEY,JSON.stringify(value));}catch{}return value;}),[]);
- return {on,color,change};
+ const [choice,setChoice]=useState(savedOn),on=choice??true;
+ useEffect(()=>on?createCat().destroy:undefined,[on]);
+ const turn=useCallback((next:boolean)=>{setChoice(next);try{localStorage.setItem(KEY,JSON.stringify({on:next}));}catch{}},[]);
+ return {on,turn};
 }
 export function CatSettings({cat}:{cat:CatChoice}) {
- return <article className="settings-card"><h3>會跑的貓咪</h3><p>電腦上牠們會一起追著滑鼠跑，手機和平板點哪裡就跑到哪裡。選擇只會記在這台裝置。</p>
-  <div className="cat-colors" role="group" aria-label="選擇貓咪">{Object.entries(CHOICES).map(([key,[name]])=><button type="button" key={key} aria-pressed={cat.on&&cat.color===key} onClick={()=>cat.change({on:true,color:key})}><img src={catPortrait(key)} alt="" width={key===DEFAULT_CAT?144:56} height={key===DEFAULT_CAT?72:56}/>{name}</button>)}</div>
-  <button type="button" className="outline-button" aria-pressed={cat.on} onClick={()=>cat.change({on:!cat.on})}>{cat.on?"讓貓咪休息":"叫貓咪出來"}</button></article>;
+ return <article className="settings-card"><h3>梨子和花花</h3><p>電腦上牠們會一起追著滑鼠跑，手機和平板點哪裡就跑到哪裡。這個設定只會記在這台裝置。</p>
+  <img className="cat-portrait" data-resting={!cat.on||undefined} src={CATS_PORTRAIT} alt="花花和梨子" width={192} height={96}/>
+  <button type="button" className="outline-button" aria-pressed={cat.on} onClick={()=>cat.turn(!cat.on)}>{cat.on?"讓貓咪休息":"叫貓咪出來"}</button></article>;
 }
 const SPARKS=["#c1efe1","#ffd88a","#ff9aa8","#b9a5ff","#ffffff"];
 export function Sparks({children}:{children:ReactNode}) {return <ClickSpark className="uri-sparks" sparkColor={SPARKS} sparkCount={10} sparkRadius={42} sparkSize={13} duration={460} style={{height:"auto"}}>{children}</ClickSpark>;}
